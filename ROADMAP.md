@@ -14,8 +14,10 @@ reliability, **P2** = usability/API polish, **P3** = engineering hygiene and doc
 - Small package: `detector.py` (model wrapper), `cli.py` (Click command + helpers),
   `visualize.py` (crop saving).
 - Purpose: detect faces, extract embeddings, optionally match a reference face, save crops, emit JSON.
-- Hard-coded model `buffalo_l`, CPU-only execution, one image at a time.
-- Test coverage is limited to four CLI-level tests; no detector/visualize tests and no CI.
+- Configurable model pack with a CoreML default and CPU fallback; decode-parallel input
+  with sequential detection.
+- Tests cover CLI, IO, detection helpers, similarity, and crop output; lint/type checks and
+  GitHub Actions CI are configured.
 
 ---
 
@@ -156,14 +158,14 @@ reliability, **P2** = usability/API polish, **P3** = engineering hygiene and doc
 - **Action:** Add `-r/--recursive` using `Path.rglob`, with the shared extension filter.
 - **Acceptance:** Nested directory tree is discovered with `-r`, ignored without it.
 
-### P2.4 Type the face result and config
+### P2.4 Type the face result and config — ✅ Done (Milestone D)
 - **Problem:** Faces are untyped dicts with implicit keys shared across modules; easy to drift.
 - **Evidence:** `detector.py:43-50`, `visualize.py:30-31`, `cli.py:59-62`.
 - **Action:** Introduce a `@dataclass Face` (or `TypedDict`) and thread it through
   detect → filter → sort → save → serialize; add type hints and `mypy`/`ty` checks.
 - **Acceptance:** Type checker passes; JSON serialization unchanged.
 
-### P2.5 Vectorize similarity matching
+### P2.5 Vectorize similarity matching — ✅ Done (Milestone D)
 - **Problem:** `filter_by_similarity` loops and recomputes `np.array`/norms per face.
 - **Evidence:** `detector.py:11-14`, `detector.py:75-85`.
 - **Action:** Stack embeddings and compute cosine similarity in one matrix operation; avoid
@@ -174,7 +176,7 @@ reliability, **P2** = usability/API polish, **P3** = engineering hygiene and doc
 
 ## P3 — Engineering hygiene, testing, and docs
 
-### P3.1 Expand the test suite
+### P3.1 Expand the test suite — ✅ Done (Milestone D)
 - **Problem:** Only four CLI smoke tests exist; detection, cropping, similarity, sorting,
   filtering, and error paths are untested.
 - **Evidence:** `tests/test_cli.py`.
@@ -184,7 +186,7 @@ reliability, **P2** = usability/API polish, **P3** = engineering hygiene and doc
   (uppercase ext, glob, recursive, duplicates). Include small synthetic fixture images.
 - **Acceptance:** Meaningful coverage of all modules; boundary tests for threshold and padding.
 
-### P3.2 Add lint/format/type tooling and CI
+### P3.2 Add lint/format/type tooling and CI — ✅ Done (Milestone D)
 - **Problem:** No linter/formatter/type checker, and no CI workflow.
 - **Evidence:** `pyproject.toml` dev group only has `pytest`.
 - **Action:** Add `ruff` (lint+format) and `mypy`/`ty` as dev deps; configure in
@@ -192,7 +194,7 @@ reliability, **P2** = usability/API polish, **P3** = engineering hygiene and doc
   `uv run pytest -q` on push/PR. Optionally add `pre-commit`.
 - **Acceptance:** CI is green; `ruff check` and type checks pass locally.
 
-### P3.3 Add dev extras and package metadata
+### P3.3 Add dev extras and package metadata — ✅ Done (Milestone D)
 - **Problem:** `LICENSE` exists but `pyproject.toml` has no `license`, classifiers, URLs, or
   optional extras; GPU/CoreML installs are undocumented.
 - **Evidence:** `pyproject.toml`.
@@ -200,7 +202,7 @@ reliability, **P2** = usability/API polish, **P3** = engineering hygiene and doc
   (e.g., `coreml`, `gpu`), and document them.
 - **Acceptance:** `uv build` metadata shows license/classifiers; extras install the right runtime.
 
-### P3.4 Documentation pass
+### P3.4 Documentation pass — ✅ Done (Milestone D)
 - **Problem:** README omits hardware acceleration, model/size selection, recursive input,
   embedding toggle, performance tips, model-download location (`INSIGHTFACE_HOME`/offline).
 - **Evidence:** `README.md`.
@@ -208,7 +210,10 @@ reliability, **P2** = usability/API polish, **P3** = engineering hygiene and doc
   short architecture overview matching the refactor.
 - **Acceptance:** Docs cover every CLI option and the CoreML/CPU setup.
 
-### P3.5 Model-load caching / startup latency
+### P3.5 Model-load caching / startup latency — ◑ Partially done (Milestone D)
+- The model cache location is now documented (`INSIGHTFACE_HOME`, `~/.insightface/models`),
+  and the `InsightFaceDetector` library entry point can be reused within one process.
+  Per-invocation CLI model loading remains a deliberate tradeoff for a short-lived command.
 - **Problem:** Each invocation reloads `buffalo_l` (~hundreds of MB), dominating startup for
   one-off runs.
 - **Evidence:** `detector.py:22-26`, `cli.py:153`.

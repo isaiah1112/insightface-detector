@@ -1,22 +1,25 @@
+from __future__ import annotations
+
 import os
 
 import cv2
 import numpy as np
 
 from .io import IMAGE_EXTENSIONS, load_image
+from .models import Face
 
 VALID_EXTS = {ext.lstrip(".") for ext in IMAGE_EXTENSIONS}
 
 
 def save_face_images(
     image,
-    faces,
+    faces: list[Face],
     output_dir,
     image_format="jpg",
     padding=0,
     base_name=None,
     overwrite=True,
-):
+) -> list[str]:
     """Save one cropped file per face.
 
     ``image`` may be an in-memory BGR array (preferred, avoids a second decode)
@@ -34,7 +37,7 @@ def save_face_images(
         source = base_name or os.path.splitext(os.path.basename(os.fspath(image)))[0]
 
     height, width = img.shape[:2]
-    written = []
+    written: list[str] = []
 
     for idx, face in enumerate(faces):
         x1, y1, x2, y2 = face["bbox"]

@@ -4,6 +4,7 @@ import os
 import click
 import cv2
 import numpy as np
+import pytest
 from click.testing import CliRunner
 
 from insightface_detector.cli import _unique_base_names, collect_images, main
@@ -69,6 +70,25 @@ def test_collect_images_recursive(tmp_path):
 
     assert collect_images([str(image_dir)]) == [str(top)]
     assert collect_images([str(image_dir)], recursive=True) == sorted([str(top), str(deep)])
+
+
+def test_collect_images_expands_glob(tmp_path):
+    (tmp_path / "a.jpg").write_bytes(b"x")
+    (tmp_path / "b.png").write_bytes(b"x")
+
+    assert collect_images([str(tmp_path / "*.jpg")]) == [str(tmp_path / "a.jpg")]
+
+
+def test_collect_images_deduplicates(tmp_path):
+    img = tmp_path / "a.jpg"
+    img.write_bytes(b"x")
+
+    assert collect_images([str(img), str(img)]) == [str(img)]
+
+
+def test_collect_images_rejects_missing_path(tmp_path):
+    with pytest.raises(ValueError):
+        collect_images([str(tmp_path / "nope")])
 
 
 def test_unique_base_names_disambiguates_duplicates(tmp_path):

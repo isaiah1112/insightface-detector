@@ -6,7 +6,23 @@ build-backend = "setuptools.build_meta"
 name = "insightface-detector"
 version = "0.1.0"
 description = "InsightFace-based face detection for Apple Silicon"
+readme = "README.md"
 requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Jesse Almanrode" }]
+keywords = ["face-detection", "insightface", "onnxruntime", "coreml", "computer-vision"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Scientific/Engineering :: Image Recognition",
+]
 dependencies = [
     "insightface>=0.7.1",
     "onnxruntime>=1.17.0",
@@ -15,6 +31,9 @@ dependencies = [
     "click>=8.5.0",
 ]
 
+[project.optional-dependencies]
+gpu = ["onnxruntime-gpu>=1.17.0"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
@@ -22,9 +41,25 @@ where = ["src"]
 package = true
 
 [dependency-groups]
-test = [
+dev = [
     "pytest>=9.1.1",
+    "ruff>=0.6.0",
+    "mypy>=1.10.0",
 ]
 
 [project.scripts]
 insightface-detect = "insightface_detector.cli:main"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "UP", "B"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["src"]
+ignore_missing_imports = true
+warn_redundant_casts = true

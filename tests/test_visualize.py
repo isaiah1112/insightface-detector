@@ -45,3 +45,16 @@ def test_save_face_images_accepts_path_input(tmp_path):
 
     assert len(written) == 1
     assert os.path.basename(written[0]).startswith("source_face_0_")
+
+
+def test_save_face_images_includes_similarity_when_present(tmp_path):
+    faces = [{"bbox": [0, 0, 10, 10], "score": 0.5, "similarity": 0.75}]
+
+    written = save_face_images(_image(), faces, str(tmp_path), base_name="sim")
+
+    assert "sim-0.750" in os.path.basename(written[0])
+
+
+def test_save_face_images_rejects_invalid_format(tmp_path):
+    with pytest.raises(ValueError):
+        save_face_images(_image(), [], str(tmp_path), image_format="gif")

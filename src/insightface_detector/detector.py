@@ -1,7 +1,10 @@
+from __future__ import annotations
+
 import numpy as np
 from insightface.app import FaceAnalysis
 
 from .io import load_image
+from .models import Face
 
 DEFAULT_MODEL = "buffalo_l"
 BASE_MODULES = ("detection", "recognition")
@@ -41,10 +44,13 @@ def resolve_allowed_modules(include_genderage=False, allowed_modules=None):
     return modules
 
 
-def cosine_similarity(a, b):
+def cosine_similarity(a, b) -> float:
     a = np.asarray(a, dtype=np.float64)
     b = np.asarray(b, dtype=np.float64)
-    return float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b)))
+    denominator = np.linalg.norm(a) * np.linalg.norm(b)
+    if denominator == 0:
+        return 0.0
+    return float(np.dot(a, b) / denominator)
 
 
 class InsightFaceDetector:
@@ -81,27 +87,29 @@ class InsightFaceDetector:
         return []
 
     @staticmethod
-    def _to_results(faces):
-        results = []
+    def _to_results(faces) -> list[Face]:
+        results: list[Face] = []
         for face in faces:
             bbox = np.asarray(face.bbox).astype(int).tolist()
             embedding = face.embedding.tolist() if face.embedding is not None else None
 
-            results.append({
-                "bbox": bbox,
-                "landmarks": InsightFaceDetector._landmarks(face),
-                "score": float(face.det_score),
-                "age": int(face.age) if face.age is not None else None,
-                "gender": int(face.gender) if face.gender is not None else None,
-                "embedding": embedding,
-            })
+            results.append(
+                {
+                    "bbox": bbox,
+                    "landmarks": InsightFaceDetector._landmarks(face),
+                    "score": float(face.det_score),
+                    "age": int(face.age) if face.age is not None else None,
+                    "gender": int(face.gender) if face.gender is not None else None,
+                    "embedding": embedding,
+                }
+            )
         return results
 
-    def detect_image(self, image):
+    def detect_image(self, image) -> list[Face]:
         """Detect faces in an in-memory BGR image array."""
         return self._to_results(self.app.get(image))
 
-    def detect(self, image_path):
+    def detect(self, image_path) -> list[Face]:
         return self.detect_image(load_image(image_path))
 
     @staticmethod
@@ -109,7 +117,8 @@ class InsightFaceDetector:
         if face_index is not None:
             if face_index < 0 or face_index >= len(faces):
                 raise ValueError(
-                    f"Target face index {face_index} is out of range for {len(faces)} detected face(s)."
+                    f"Target face index {face_index} is out of range for "
+                    f"{len(faces)} detected face(s)."
                 )
             return faces[face_index]
 
@@ -140,14 +149,34 @@ class InsightFaceDetector:
 
         return face.embedding.tolist()
 
-    def filter_by_similarity(self, faces, target_embedding, threshold):
-        """Return only faces whose embedding matches the target."""
-        matched = []
-        for f in faces:
-            if f["embedding"] is None:
-                continue
-            sim = cosine_similarity(f["embedding"], target_embedding)
-            if sim >= threshold:
-                f["similarity"] = sim
-                matched.append(f)
+    def filter_by_similarity(self, faces, target_embedding, threshold) -> list[Face]:
+        """Return new face records whose embedding matches the target.
+
+        Similarities are computed in one matrix operation, and input records are
+        never mutated: each match is a copy carrying ``similarity``.
+        """
+        candidates = [face for face in faces if face.get("embedding") is not None]
+        if not candidates:
+            return []
+
+        matrix = np.asarray([face["embedding"] for face in candidates], dtype=np.float64)
+        target = np.asarray(target_embedding, dtype=np.float64)
+
+        target_norm = float(np.linalg.norm(target))
+        if target_norm == 0:
+            return []
+
+        norms = np.linalg.norm(matrix, axis=1)
+        valid = norms != 0
+        if not valid.any():
+            return []
+
+        comparable = [face for face, keep in zip(candidates, valid, strict=True) if keep]
+        similarities = (matrix[valid] @ target) / (norms[valid] * target_norm)
+
+        matched: list[Face] = []
+        for face, similarity in zip(comparable, similarities, strict=True):
+            value = float(similarity)
+            if value >= threshold:
+                matched.append({**face, "similarity": value})
         return matched

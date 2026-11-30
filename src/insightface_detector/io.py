@@ -1,12 +1,11 @@
 from __future__ import annotations
 
 import os
-from typing import Union
 
 import cv2
 import numpy as np
 
-PathLike = Union[str, os.PathLike]
+PathLike = str | os.PathLike
 
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".bmp", ".tiff")
 

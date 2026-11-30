@@ -37,6 +37,13 @@ Run tests:
 uv run pytest -q
 ```
 
+Run lint and type checks:
+
+```bash
+uv run ruff check .
+uv run mypy
+```
+
 Run the CLI:
 
 ```bash

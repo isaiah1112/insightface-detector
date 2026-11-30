@@ -15,6 +15,12 @@ class FakeFace:
         self.gender = gender
 
 
+def _detector_with_faces(faces):
+    detector = InsightFaceDetector.__new__(InsightFaceDetector)
+    detector.app = type("App", (), {"get": lambda self, image: faces})()
+    return detector
+
+
 def test_resolve_providers_defaults_to_coreml_when_available(monkeypatch):
     monkeypatch.setattr(
         det, "_available_providers", lambda: ["CoreMLExecutionProvider", "CPUExecutionProvider"]
@@ -46,6 +52,12 @@ def test_resolve_allowed_modules():
     ]
 
 
+def test_cosine_similarity_edge_cases():
+    assert det.cosine_similarity([1, 0], [1, 0]) == pytest.approx(1.0)
+    assert det.cosine_similarity([1, 0], [0, 1]) == pytest.approx(0.0)
+    assert det.cosine_similarity([0, 0], [1, 0]) == 0.0
+
+
 def test_to_results_uses_kps_for_landmarks():
     kps = [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10]]
     face = FakeFace([1, 2, 30, 40], score=0.75, embedding=np.array([1.0, 0.0]), kps=kps)
@@ -58,6 +70,14 @@ def test_to_results_uses_kps_for_landmarks():
     assert result["age"] is None
     assert result["gender"] is None
     assert result["embedding"] == [1.0, 0.0]
+
+
+def test_detect_image_serializes_faces():
+    detector = _detector_with_faces([FakeFace([0, 0, 5, 5], embedding=np.array([1.0, 0.0]))])
+
+    [result] = detector.detect_image(np.zeros((8, 8, 3), dtype=np.uint8))
+
+    assert result["bbox"] == [0, 0, 5, 5]
 
 
 def test_select_face_defaults_to_largest():
@@ -75,6 +95,47 @@ def test_select_face_by_index():
 def test_select_face_index_out_of_range():
     with pytest.raises(ValueError):
         InsightFaceDetector._select_face([FakeFace([0, 0, 10, 10])], face_index=3)
+
+
+def test_filter_by_similarity_threshold_and_non_mutating():
+    faces = [
+        {"bbox": [0, 0, 1, 1], "score": 0.9, "embedding": [1.0, 0.0]},
+        {"bbox": [0, 0, 1, 1], "score": 0.8, "embedding": [0.0, 1.0]},
+    ]
+    detector = InsightFaceDetector.__new__(InsightFaceDetector)
+
+    matched = detector.filter_by_similarity(faces, [1.0, 0.0], threshold=0.9)
+
+    assert len(matched) == 1
+    assert matched[0]["similarity"] == pytest.approx(1.0)
+    assert "similarity" not in faces[0]
+
+
+def test_filter_by_similarity_skips_missing_and_zero_embeddings():
+    faces = [
+        {"bbox": [0, 0, 1, 1], "score": 0.9, "embedding": None},
+        {"bbox": [0, 0, 1, 1], "score": 0.9, "embedding": [0.0, 0.0]},
+    ]
+    detector = InsightFaceDetector.__new__(InsightFaceDetector)
+
+    assert detector.filter_by_similarity(faces, [1.0, 0.0], threshold=0.0) == []
+
+
+def test_get_embedding_raises_when_no_face(monkeypatch):
+    detector = _detector_with_faces([])
+    monkeypatch.setattr(det, "load_image", lambda path: np.zeros((4, 4, 3), dtype=np.uint8))
+
+    with pytest.raises(ValueError, match="could not be detected"):
+        detector.get_embedding("unused.jpg")
+
+
+def test_get_embedding_returns_largest_face_embedding(monkeypatch):
+    small = FakeFace([0, 0, 2, 2], embedding=np.array([0.0, 1.0]))
+    large = FakeFace([0, 0, 9, 9], embedding=np.array([1.0, 0.0]))
+    detector = _detector_with_faces([small, large])
+    monkeypatch.setattr(det, "load_image", lambda path: np.zeros((10, 10, 3), dtype=np.uint8))
+
+    assert detector.get_embedding("unused.jpg") == [1.0, 0.0]
 
 
 def test_init_wires_options(monkeypatch):

@@ -168,13 +168,34 @@ Notes:
 to scan subdirectories.
 - The output naming convention for saved crop files includes the detection score and, when relevant, the similarity score.
 
+## Model files and troubleshooting
+
+- InsightFace downloads model packs (for example `buffalo_l`) on first use and caches
+  them under `~/.insightface/models`. Override the cache location with
+  `INSIGHTFACE_HOME` for offline or CI runs.
+- If CoreML is unavailable or fails, pass
+  `--providers CPUExecutionProvider --ctx-id -1` to force the CPU path.
+- Detection stays sequential by design; `--workers` only parallelizes image decoding.
+- A plain scan keeps every face. Use `--max-faces` only when you need the top results.
+
 ## Development
 
-### Run tests with uv
+### Install development dependencies
+
+```bash
+uv sync --group dev
+```
+
+### Run tests, lint, and type checks
 
 ```bash
 uv run pytest -q
+uv run ruff check .
+uv run mypy
 ```
+
+GitHub Actions runs the same checks on push and pull requests
+(`.github/workflows/ci.yml`).
 
 ### Run the CLI with uv
 
@@ -182,4 +203,9 @@ uv run pytest -q
 uv run insightface-detect --help
 ```
 
-The project currently includes a small CLI test suite to validate the command interface and version output.
+### Architecture
+
+- `io.py` loads images once, with EXIF orientation and unicode-safe paths.
+- `detector.py` wraps InsightFace, resolves providers, and computes similarity.
+- `visualize.py` writes padded face crops.
+- `cli.py` collects inputs, decodes ahead with `--workers`, and serializes results.
