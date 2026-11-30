@@ -1,7 +1,11 @@
+import contextlib
 import glob
 import hashlib
 import json
 import os
+import sys
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 
 import click
 
@@ -10,7 +14,7 @@ from .io import IMAGE_EXTENSIONS, load_image
 from .visualize import save_face_images
 
 
-def collect_images(paths):
+def collect_images(paths, recursive=False):
     """Return a sorted list of unique image paths from files, dirs or globs."""
     if isinstance(paths, (str, os.PathLike)):
         paths = [os.fspath(paths)]
@@ -26,17 +30,23 @@ def collect_images(paths):
             if not matches:
                 raise ValueError(f"No images matched the glob pattern: {path}")
             for match in matches:
-                images.extend(collect_images([match]))
+                images.extend(collect_images([match], recursive=recursive))
             continue
 
         if os.path.isfile(path):
             candidates = [path]
         elif os.path.isdir(path):
             candidates = []
-            for name in os.listdir(path):
-                full = os.path.join(path, name)
-                if os.path.splitext(name)[1].lower() in IMAGE_EXTENSIONS and os.path.isfile(full):
-                    candidates.append(full)
+            if recursive:
+                for root, _dirs, names in os.walk(path):
+                    for name in names:
+                        if os.path.splitext(name)[1].lower() in IMAGE_EXTENSIONS:
+                            candidates.append(os.path.join(root, name))
+            else:
+                for name in os.listdir(path):
+                    full = os.path.join(path, name)
+                    if os.path.splitext(name)[1].lower() in IMAGE_EXTENSIONS and os.path.isfile(full):
+                        candidates.append(full)
         else:
             raise ValueError(f"Input path is neither a file nor directory: {path}")
 
@@ -65,7 +75,45 @@ def _unique_base_names(paths):
     return bases
 
 
-def _process_image(detector, image, *, target_embedding, min_score, match_threshold, sort_by, max_faces):
+def _iter_images(paths, workers=1):
+    """Yield (path, image) in order, decoding ahead with a bounded thread pool."""
+    if workers <= 1:
+        for path in paths:
+            yield path, load_image(path)
+        return
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        iterator = iter(paths)
+        pending = deque()
+
+        def schedule():
+            path = next(iterator, None)
+            if path is None:
+                return False
+            pending.append((path, executor.submit(load_image, path)))
+            return True
+
+        for _ in range(workers * 2):
+            if not schedule():
+                break
+
+        while pending:
+            path, future = pending.popleft()
+            yield path, future.result()
+            schedule()
+
+
+def _process_image(
+    detector,
+    image,
+    *,
+    target_embedding,
+    min_score,
+    match_threshold,
+    sort_by,
+    max_faces,
+    include_embeddings,
+):
     faces = detector.detect_image(image)
     faces = [face for face in faces if face["score"] >= min_score]
 
@@ -83,6 +131,10 @@ def _process_image(detector, image, *, target_embedding, min_score, match_thresh
 
     if max_faces is not None:
         faces = faces[:max_faces]
+
+    if not include_embeddings:
+        for face in faces:
+            face.pop("embedding", None)
 
     return faces
 
@@ -197,9 +249,33 @@ def _process_image(detector, image, *, target_embedding, min_score, match_thresh
 @click.option(
     "--max-faces",
     type=click.IntRange(min=1),
+    default=None,
+    help="Maximum number of faces to keep per image after sorting (default: no limit).",
+)
+@click.option(
+    "--embeddings/--no-embeddings",
+    default=False,
+    show_default=True,
+    help="Include face embeddings in JSON output.",
+)
+@click.option(
+    "--workers",
+    type=click.IntRange(min=1),
     default=1,
     show_default=True,
-    help="Maximum number of faces to keep per image after sorting.",
+    help="Threads used to decode images ahead of detection.",
+)
+@click.option(
+    "-r",
+    "--recursive",
+    is_flag=True,
+    help="Recurse into subdirectories of directory inputs.",
+)
+@click.option(
+    "-v",
+    "--verbose",
+    is_flag=True,
+    help="Show full tracebacks on errors.",
 )
 @click.option(
     "--overwrite/--no-overwrite",
@@ -225,12 +301,19 @@ def main(
     output_json,
     sort_by,
     max_faces,
+    embeddings,
+    workers,
+    recursive,
+    verbose,
     overwrite,
 ):
     """InsightFace-based face detection."""
-    input_images = collect_images(image)
+    input_images = collect_images(image, recursive=recursive)
     if not input_images:
         raise click.ClickException("No images found in input path.")
+
+    if sort_by == "similarity" and not target_face:
+        raise click.ClickException("--sort-by similarity requires --target-face.")
 
     provider_list = None
     if providers:
@@ -238,45 +321,73 @@ def main(
         if not provider_list:
             raise click.ClickException("No valid ONNX Runtime providers were given.")
 
-    detector = InsightFaceDetector(
-        model_name=model_name,
-        det_size=tuple(det_size),
-        det_thresh=det_thresh,
-        providers=provider_list,
-        ctx_id=ctx_id,
-        include_genderage=age_gender,
-    )
-    target_embedding = (
-        detector.get_embedding(target_face, face_index=target_face_index) if target_face else None
-    )
+    try:
+        detector = InsightFaceDetector(
+            model_name=model_name,
+            det_size=tuple(det_size),
+            det_thresh=det_thresh,
+            providers=provider_list,
+            ctx_id=ctx_id,
+            include_genderage=age_gender,
+        )
+        target_embedding = (
+            detector.get_embedding(target_face, face_index=target_face_index) if target_face else None
+        )
+    except (ValueError, RuntimeError, OSError) as exc:
+        if verbose:
+            raise
+        raise click.ClickException(str(exc)) from exc
+
     all_results = {}
     base_names = _unique_base_names(input_images)
 
-    with click.progressbar(input_images, label="Processing images") as bar:
-        for img_path in bar:
-            image_array = load_image(img_path)
-            faces = _process_image(
-                detector,
-                image_array,
-                target_embedding=target_embedding,
-                min_score=min_score,
-                match_threshold=match_threshold,
-                sort_by=sort_by,
-                max_faces=max_faces,
-            )
-            all_results[img_path] = faces
+    try:
+        images = _iter_images(input_images, workers)
+        if sys.stdout.isatty():
+            progress = click.progressbar(images, length=len(input_images), label="Processing images")
+        else:
+            progress = contextlib.nullcontext(images)
 
-            if output:
-                os.makedirs(output, exist_ok=True)
-                save_face_images(
-                    image=image_array,
-                    faces=faces,
-                    output_dir=output,
-                    image_format=image_format,
-                    padding=padding,
-                    base_name=base_names[img_path],
-                    overwrite=overwrite,
-                )
+        with progress as bar:
+            for img_path, image_array in bar:
+                try:
+                    faces = _process_image(
+                        detector,
+                        image_array,
+                        target_embedding=target_embedding,
+                        min_score=min_score,
+                        match_threshold=match_threshold,
+                        sort_by=sort_by,
+                        max_faces=max_faces,
+                        include_embeddings=embeddings,
+                    )
+                except (ValueError, RuntimeError) as exc:
+                    if verbose:
+                        raise
+                    raise click.ClickException(f"{img_path}: {exc}") from exc
+
+                all_results[img_path] = faces
+
+                if output:
+                    os.makedirs(output, exist_ok=True)
+                    try:
+                        save_face_images(
+                            image=image_array,
+                            faces=faces,
+                            output_dir=output,
+                            image_format=image_format,
+                            padding=padding,
+                            base_name=base_names[img_path],
+                            overwrite=overwrite,
+                        )
+                    except (OSError, RuntimeError, ValueError) as exc:
+                        if verbose:
+                            raise
+                        raise click.ClickException(f"{img_path}: {exc}") from exc
+    except (ValueError, RuntimeError, OSError) as exc:
+        if verbose:
+            raise
+        raise click.ClickException(str(exc)) from exc
 
     if output_json:
         with open(output_json, "w") as f:

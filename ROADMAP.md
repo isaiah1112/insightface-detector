@@ -99,7 +99,7 @@ reliability, **P2** = usability/API polish, **P3** = engineering hygiene and doc
   `genderage` when `--age-gender` is requested. Remove the dead `rec_model` attribute.
 - **Acceptance:** Default run skips gender/age inference; dead attribute removed.
 
-### P1.4 Reduce embedding payload size
+### P1.4 Reduce embedding payload size — ✅ Done (Milestone C)
 - **Problem:** Every face’s 512-float embedding is emitted in JSON by default, inflating
   output by ~5–8 KB per face and raising privacy exposure for a “detection” tool.
 - **Evidence:** `detector.py:49` always includes `embedding`; `cli.py:182` dumps everything.
@@ -115,15 +115,16 @@ reliability, **P2** = usability/API polish, **P3** = engineering hygiene and doc
   `--target-face-index` for explicit control.
 - **Acceptance:** Multi-face reference test selects the largest face; index override works.
 
-### P1.6 Batch and/or parallelize image processing
-- **Problem:** Images are processed strictly one-by-one with a model reload per process.
-- **Evidence:** `cli.py:157-168` loop; `cli.py:153` constructs a fresh detector each run.
-- **Action:** Batch decode + batch detection where the API allows, and/or add a
-  `--workers` option (thread pool; onnxruntime is already threaded, so measure). Keep
-  results deterministic.
-- **Acceptance:** Batched path yields identical results to sequential; throughput improves on a sample set.
+### P1.6 Batch and/or parallelize image processing — ✅ Done (Milestone C)
+- **Problem:** Images were decoded and processed strictly one-by-one; a model is constructed
+  per process.
+- **Action:** Added `--workers` for bounded, ordered decode-ahead via a thread pool while
+  detection stays sequential for thread-safety and deterministic results. Full batch
+  detection was not pursued because the InsightFace API has no batch entry point and
+  onnxruntime already threads internally; reusing a model across runs remains P3.5.
+- **Acceptance:** `--workers N` yields identical results to sequential; covered by tests.
 
-### P1.7 Preserve EXIF orientation and handle non-ASCII paths
+### P1.7 Preserve EXIF orientation and handle non-ASCII paths — ✅ Done (Milestone C)
 - **Problem:** `cv2.imread` ignores EXIF rotation (sideways faces lower detection quality)
   and can fail on non-ASCII paths on some platforms.
 - **Evidence:** `detector.py:31`, `detector.py:57`, `visualize.py:12`.
@@ -135,21 +136,21 @@ reliability, **P2** = usability/API polish, **P3** = engineering hygiene and doc
 
 ## P2 — Usability and CLI/API polish
 
-### P2.1 Add friendly error handling
+### P2.1 Add friendly error handling — ✅ Done (Milestone C)
 - **Problem:** `ValueError` from detector/collector propagates as a traceback instead of a
   clean Click error.
 - **Evidence:** `cli.py:149-154`, `detector.py:33/58/63`.
 - **Action:** Catch expected errors and raise `click.ClickException`; add `--verbose` logging.
 - **Acceptance:** Bad inputs print concise errors with non-zero exit and no traceback.
 
-### P2.2 Reconsider `--max-faces` default and `--sort-by` validation
+### P2.2 Reconsider `--max-faces` default and `--sort-by` validation — ✅ Done (Milestone C)
 - **Problem:** `--max-faces` defaults to `1`, so a plain scan silently drops all but one face;
   `--sort-by similarity` without `--target-face` sorts on constant `0.0`.
 - **Evidence:** `cli.py:129-135`, `cli.py:59-62`.
 - **Action:** Default to “no limit”; require `--target-face` for `similarity` (or warn).
 - **Acceptance:** Default run returns all faces; incompatible option combos error clearly.
 
-### P2.3 Add `--recursive` directory traversal
+### P2.3 Add `--recursive` directory traversal — ✅ Done (Milestone C)
 - **Problem:** Directory input only scans the top level.
 - **Evidence:** `cli.py:33-36`.
 - **Action:** Add `-r/--recursive` using `Path.rglob`, with the shared extension filter.

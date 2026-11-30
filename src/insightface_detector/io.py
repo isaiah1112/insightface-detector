@@ -12,7 +12,11 @@ IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".bmp", ".tiff")
 
 
 def load_image(path: PathLike) -> np.ndarray:
-    """Load an image as a BGR array, tolerating non-ASCII filesystem paths."""
+    """Load an image as a BGR array.
+
+    Uses ``np.fromfile`` + ``cv2.imdecode`` so non-ASCII filesystem paths work.
+    ``cv2.imdecode`` also applies EXIF orientation for JPEG input.
+    """
     source = os.fspath(path)
     try:
         data = np.fromfile(source, dtype=np.uint8)

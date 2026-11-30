@@ -15,6 +15,9 @@ This project detects faces in one image or a directory of images, optionally fil
 - Save cropped face images with configurable padding
 - Write results as JSON for each input image
 - Works with a single file or a directory of images
+- Recursively scan subdirectories with `-r/--recursive`
+- Decode images in parallel with `--workers`
+- Omit embeddings from JSON by default for smaller, more private output
 
 ## Installation
 
@@ -41,7 +44,7 @@ insightface-detect IMAGE [OPTIONS]
 `IMAGE` may be either:
 
 - a single image file, or
-- a directory containing image files
+- a directory containing image files (add `-r` to include subdirectories)
 
 ## Common options
 
@@ -61,7 +64,11 @@ insightface-detect IMAGE [OPTIONS]
 - `--match-threshold FLOAT` — cosine similarity threshold for target matching
 - `-j, --output-json FILE` — write JSON results to a file
 - `--sort-by [score|similarity]` — sort results by detection score or similarity
-- `--max-faces INTEGER` — keep only the top N faces after sorting
+- `--max-faces INTEGER` — keep at most N faces per image after sorting (default: no limit)
+- `--embeddings / --no-embeddings` — include face embeddings in JSON (default: off)
+- `--workers INTEGER` — threads used to decode images ahead of detection (default: `1`)
+- `-r, --recursive` — recurse into subdirectories of directory inputs
+- `-v, --verbose` — show full tracebacks on errors
 - `--overwrite / --no-overwrite` — overwrite existing crop files (default: overwrite)
 - `-h, --help` — show help text
 
@@ -70,7 +77,9 @@ insightface-detect IMAGE [OPTIONS]
 On Apple Silicon the CLI prefers `CoreMLExecutionProvider` and falls back to the
 CPU automatically. Use a smaller model (`buffalo_s`) and/or a smaller
 `--det-size` for faster throughput at lower accuracy. Age/gender inference is
-skipped unless `--age-gender` is passed.
+skipped unless `--age-gender` is passed. Decode ahead of detection with
+`--workers N` when reading many files; detection itself stays sequential for
+deterministic, thread-safe results.
 
 Override acceleration explicitly with `--providers`, for example:
 
@@ -150,12 +159,13 @@ Notes:
 - `landmarks` is the detector's 5-point landmark list when available.
 - `score` is the InsightFace detection confidence.
 - `similarity` appears only when `--target-face` is used and the face matches the comparison threshold.
-- `embedding` is the face embedding vector used for similarity comparisons.
+- `embedding` is omitted by default; pass `--embeddings` to include the face embedding vector.
 
 ## Notes
 
 - This project is optimized for the current InsightFace-based pipeline and currently uses the `buffalo_l` detection model.
-- For a directory input, the CLI scans common image extensions case-insensitively: `.jpg`, `.jpeg`, `.png`, `.bmp`, and `.tiff` (for example `.JPG` and `.PNG` are found).
+- For a directory input, the CLI scans common image extensions case-insensitively: `.jpg`, `.jpeg`, `.png`, `.bmp`, and `.tiff` (for example `.JPG` and `.PNG` are found). Use `-r/--recursive`
+to scan subdirectories.
 - The output naming convention for saved crop files includes the detection score and, when relevant, the similarity score.
 
 ## Development
