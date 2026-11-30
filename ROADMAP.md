@@ -221,6 +221,17 @@ reliability, **P2** = usability/API polish, **P3** = engineering hygiene and doc
   entry point so notebooks/services reuse a single `InsightFaceDetector`.
 - **Acceptance:** Second run in the same process is fast; cache dir is configurable.
 
+### P3.6 MkDocs site and GitHub Pages — ✅ Done (Documentation)
+- **Problem:** User documentation lived only in `README.md`, with no browsable
+  site or hosted documentation for a public repository.
+- **Evidence:** `README.md` was the only usage reference; no `mkdocs.yml` or
+  Pages workflow existed.
+- **Action:** Moved user docs into `docs/`, added `mkdocs.yml` with the Material
+  theme, a `docs` dependency group, and `.github/workflows/docs.yml` to build
+  strictly and deploy to GitHub Pages on pushes to `main`.
+- **Acceptance:** `uv run mkdocs build --strict` succeeds; Pages workflow
+  publishes the site after Pages uses "GitHub Actions" as its source.
+
 ---
 
 ## Suggested milestones

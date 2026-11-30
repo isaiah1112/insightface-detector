@@ -44,6 +44,14 @@ uv run ruff check .
 uv run mypy
 ```
 
+Build or preview the documentation:
+
+```bash
+uv sync --group docs
+uv run --group docs mkdocs serve
+uv run --group docs mkdocs build --strict
+```
+
 Run the CLI:
 
 ```bash
@@ -70,6 +78,7 @@ interpreter directly; this is still the project-local `.venv`:
 - Edit `pyproject.toml` for project dependencies and tool config.
 - Use `uv add <package>` for new runtime dependencies.
 - Use `uv add --dev <package>` for development dependencies.
+- Keep documentation tooling in the `docs` dependency group declared in `pyproject.toml`.
 - Use `uv remove <package>` when removing dependencies.
 - Keep the project environment aligned with the repo by running `uv sync` after dependency changes.
 
