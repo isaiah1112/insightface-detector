@@ -1,5 +1,6 @@
 import json
 import os
+from importlib.metadata import version
 
 import click
 import cv2
@@ -31,7 +32,7 @@ def test_cli_reports_version():
     result = CliRunner().invoke(main, ["--version"])
     assert result.exit_code == 0
     assert "insightface-detect" in result.output
-    assert "0.1.0" in result.output
+    assert version("insightface-detector") in result.output
 
 
 def test_collect_images_supports_directory_and_multiple_paths(tmp_path):
