@@ -54,6 +54,7 @@ insightface-detect IMAGE [OPTIONS]
 - `-j, --output-json FILE` — write JSON results to a file
 - `--sort-by [score|similarity]` — sort results by detection score or similarity
 - `--max-faces INTEGER` — keep only the top N faces after sorting
+- `--overwrite / --no-overwrite` — overwrite existing crop files (default: overwrite)
 - `-h, --help` — show help text
 
 ## Examples
@@ -133,7 +134,7 @@ Notes:
 ## Notes
 
 - This project is optimized for the current InsightFace-based pipeline and currently uses the `buffalo_l` detection model.
-- For a directory input, the CLI scans common image extensions: `.jpg`, `.jpeg`, `.png`, `.bmp`, and `.tiff`.
+- For a directory input, the CLI scans common image extensions case-insensitively: `.jpg`, `.jpeg`, `.png`, `.bmp`, and `.tiff` (for example `.JPG` and `.PNG` are found).
 - The output naming convention for saved crop files includes the detection score and, when relevant, the similarity score.
 
 ## Development

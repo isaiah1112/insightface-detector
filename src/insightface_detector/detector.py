@@ -1,16 +1,12 @@
-import cv2
 import numpy as np
 from insightface.app import FaceAnalysis
 
-try:
-    from insightface.utils.face_align import norm_crop
-except ImportError:  # pragma: no cover - optional module not available in some installs
-    norm_crop = None
+from .io import load_image
 
 
 def cosine_similarity(a, b):
-    a = np.array(a)
-    b = np.array(b)
+    a = np.asarray(a, dtype=np.float64)
+    b = np.asarray(b, dtype=np.float64)
     return float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b)))
 
 
@@ -27,14 +23,9 @@ class InsightFaceDetector:
 
         self.rec_model = self.app.models.get("recognition")
 
-    def detect(self, image_path):
-        img = cv2.imread(image_path)
-        if img is None:
-            raise ValueError(f"Could not read image: {image_path}")
-
-        faces = self.app.get(img)
+    @staticmethod
+    def _to_results(faces):
         results = []
-
         for face in faces:
             bbox = face.bbox.astype(int).tolist()
             landmarks = face.landmark_2d.tolist() if face.landmark_2d is not None else []
@@ -48,15 +39,19 @@ class InsightFaceDetector:
                 "gender": int(face.gender) if face.gender is not None else None,
                 "embedding": embedding,
             })
-
         return results
+
+    def detect_image(self, image):
+        """Detect faces in an in-memory BGR image array."""
+        return self._to_results(self.app.get(image))
+
+    def detect(self, image_path):
+        return self.detect_image(load_image(image_path))
 
     def get_embedding(self, image_path):
         """Extract embedding from a target face image.
         Requires that InsightFace can detect a face in this image."""
-        img = cv2.imread(image_path)
-        if img is None:
-            raise ValueError(f"Could not read target-face image: {image_path}")
+        img = load_image(image_path)
 
         faces = self.app.get(img)
         if not faces:
@@ -69,8 +64,6 @@ class InsightFaceDetector:
             raise ValueError("Target face has no embedding.")
 
         return faces[0].embedding.tolist()
-
-
 
     def filter_by_similarity(self, faces, target_embedding, threshold):
         """Return only faces whose embedding matches the target."""

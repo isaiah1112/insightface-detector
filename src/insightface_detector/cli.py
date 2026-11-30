@@ -1,19 +1,20 @@
 import glob
+import hashlib
 import json
 import os
 
 import click
 
 from .detector import InsightFaceDetector
+from .io import IMAGE_EXTENSIONS, load_image
 from .visualize import save_face_images
 
 
 def collect_images(paths):
-    """Return a list of image paths from one or many files/directories."""
+    """Return a sorted list of unique image paths from files, dirs or globs."""
     if isinstance(paths, (str, os.PathLike)):
         paths = [os.fspath(paths)]
 
-    supported_exts = ("*.jpg", "*.jpeg", "*.png", "*.bmp", "*.tiff")
     images = []
     seen = set()
 
@@ -32,8 +33,10 @@ def collect_images(paths):
             candidates = [path]
         elif os.path.isdir(path):
             candidates = []
-            for ext in supported_exts:
-                candidates.extend(glob.glob(os.path.join(path, ext)))
+            for name in os.listdir(path):
+                full = os.path.join(path, name)
+                if os.path.splitext(name)[1].lower() in IMAGE_EXTENSIONS and os.path.isfile(full):
+                    candidates.append(full)
         else:
             raise ValueError(f"Input path is neither a file nor directory: {path}")
 
@@ -45,8 +48,25 @@ def collect_images(paths):
     return sorted(images)
 
 
-def _process_image(detector, img_path, *, target_embedding, min_score, match_threshold, sort_by, max_faces):
-    faces = detector.detect(img_path)
+def _unique_base_names(paths):
+    """Map each path to a filename stem, disambiguating duplicate basenames."""
+    counts = {}
+    for path in paths:
+        stem = os.path.splitext(os.path.basename(path))[0]
+        counts[stem] = counts.get(stem, 0) + 1
+
+    bases = {}
+    for path in paths:
+        stem = os.path.splitext(os.path.basename(path))[0]
+        if counts[stem] > 1:
+            digest = hashlib.sha1(os.path.abspath(path).encode("utf-8")).hexdigest()[:8]
+            stem = f"{stem}_{digest}"
+        bases[path] = stem
+    return bases
+
+
+def _process_image(detector, image, *, target_embedding, min_score, match_threshold, sort_by, max_faces):
+    faces = detector.detect_image(image)
     faces = [face for face in faces if face["score"] >= min_score]
 
     if target_embedding is not None:
@@ -98,7 +118,7 @@ def _process_image(detector, img_path, *, target_embedding, min_score, match_thr
     type=click.FloatRange(0.0, 1.0),
     default=0.0,
     show_default=True,
-    help="Minimum detection confidence score (0.0–1.0).",
+    help="Minimum detection confidence score (0.0-1.0).",
 )
 @click.option(
     "--target-face",
@@ -133,6 +153,12 @@ def _process_image(detector, img_path, *, target_embedding, min_score, match_thr
     show_default=True,
     help="Maximum number of faces to keep per image after sorting.",
 )
+@click.option(
+    "--overwrite/--no-overwrite",
+    default=True,
+    show_default=True,
+    help="Overwrite existing face crop files in the output directory.",
+)
 def main(
     image,
     output,
@@ -144,6 +170,7 @@ def main(
     output_json,
     sort_by,
     max_faces,
+    overwrite,
 ):
     """InsightFace-based face detection."""
     input_images = collect_images(image)
@@ -153,12 +180,14 @@ def main(
     detector = InsightFaceDetector()
     target_embedding = detector.get_embedding(target_face) if target_face else None
     all_results = {}
+    base_names = _unique_base_names(input_images)
 
     with click.progressbar(input_images, label="Processing images") as bar:
         for img_path in bar:
+            image_array = load_image(img_path)
             faces = _process_image(
                 detector,
-                img_path,
+                image_array,
                 target_embedding=target_embedding,
                 min_score=min_score,
                 match_threshold=match_threshold,
@@ -170,11 +199,13 @@ def main(
             if output:
                 os.makedirs(output, exist_ok=True)
                 save_face_images(
-                    image_path=img_path,
+                    image=image_array,
                     faces=faces,
                     output_dir=output,
                     image_format=image_format,
                     padding=padding,
+                    base_name=base_names[img_path],
+                    overwrite=overwrite,
                 )
 
     if output_json:

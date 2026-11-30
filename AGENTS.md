@@ -49,6 +49,14 @@ If you need the interpreter path directly:
 .venv/bin/python
 ```
 
+If `uv` is not available on `PATH`, run the same work through the repository
+interpreter directly; this is still the project-local `.venv`:
+
+```bash
+.venv/bin/python -m pytest -q
+.venv/bin/insightface-detect --help
+```
+
 ## Dependency management rules
 
 - Add or update dependencies via `uv`, not `pip`.
