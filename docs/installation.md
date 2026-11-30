@@ -37,7 +37,7 @@ uv sync --group docs
 ```
 
 The `dev` group contains `pytest`, `ruff`, and `mypy`. The `docs` group contains
-MkDocs with the Material theme.
+Zensical, used to build the published documentation (requires Python 3.11+).
 
 ## GPU inference
 

@@ -12,7 +12,7 @@ with evidence, actions, and acceptance criteria for each item.
   friendlier errors.
 - **Milestone D** — typed results, vectorized similarity, expanded tests, CI,
   lint/type configuration, and package metadata.
-- **Documentation** — MkDocs site with Material theme and GitHub Pages deploy.
+- **Documentation** — Zensical site with classic theme and GitHub Pages deploy.
 
 ## Next up
 

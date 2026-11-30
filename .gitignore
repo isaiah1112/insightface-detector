@@ -12,5 +12,5 @@ wheels/
 # macOS
 .DS_Store
 
-# MkDocs build output
+# Documentation build output
 site/

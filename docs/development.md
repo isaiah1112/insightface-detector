@@ -24,18 +24,20 @@ model downloads. Add a regression test with every behavior change.
 
 ```bash
 uv sync --group docs
-uv run --group docs mkdocs serve
-uv run --group docs mkdocs build --strict
+uv run --group docs zensical serve
+uv run --group docs zensical build --clean
 ```
 
-`mkdocs serve` runs a live preview at `http://127.0.0.1:8000`. The built site is
-written to `site/`, which is ignored by git.
+Zensical requires Python 3.11 or newer. `zensical serve` runs a live preview at
+`http://localhost:8000`. The built site is written to `site/`, which is ignored
+by git. The build is strict (`strict = true` in `zensical.toml`), so broken
+links or invalid configuration fail the command.
 
 ## Continuous integration
 
 - `.github/workflows/ci.yml` runs `ruff`, `mypy`, and `pytest` on every push
   and pull request.
-- `.github/workflows/docs.yml` builds the MkDocs site and deploys it to GitHub
+- `.github/workflows/docs.yml` builds the Zensical site and deploys it to GitHub
   Pages on pushes to `main`. Pull requests build the site without deploying.
 
 ## Conventions

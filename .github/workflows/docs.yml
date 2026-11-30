@@ -5,14 +5,14 @@ on:
     branches: [main]
     paths:
       - "docs/**"
-      - "mkdocs.yml"
+      - "zensical.toml"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/docs.yml"
   pull_request:
     paths:
       - "docs/**"
-      - "mkdocs.yml"
+      - "zensical.toml"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -35,7 +35,7 @@ jobs:
       - name: Install docs dependencies
         run: uv sync --only-group docs --no-install-project
       - name: Build docs
-        run: .venv/bin/mkdocs build --strict
+        run: .venv/bin/zensical build --clean
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

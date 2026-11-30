@@ -44,12 +44,12 @@ uv run ruff check .
 uv run mypy
 ```
 
-Build or preview the documentation:
+Build or preview the documentation (requires Python 3.11+):
 
 ```bash
 uv sync --group docs
-uv run --group docs mkdocs serve
-uv run --group docs mkdocs build --strict
+uv run --group docs zensical serve
+uv run --group docs zensical build --clean
 ```
 
 Run the CLI:

@@ -25,9 +25,9 @@ Pass a directory instead of a file to scan it. Add `-r` for subdirectories,
 
 ## Documentation
 
-Full documentation lives in [`docs/`](docs/index.md) and is built with MkDocs.
-The site is deployed to GitHub Pages from `.github/workflows/docs.yml` when
-changes land on `main`.
+Full documentation lives in [`docs/`](docs/index.md) and is built with
+[Zensical](https://zensical.org/). The site is deployed to GitHub Pages from
+`.github/workflows/docs.yml` when changes land on `main`.
 
 - [Installation](docs/installation.md) — environment setup, GPU extra, model files
 - [Usage](docs/usage.md) — every option, examples, JSON output, troubleshooting
