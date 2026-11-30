@@ -71,7 +71,7 @@ reliability, **P2** = usability/API polish, **P3** = engineering hygiene and doc
 
 ## P1 — High-impact ML and performance
 
-### P1.1 Use hardware acceleration (CoreML on Apple Silicon)
+### P1.1 Use hardware acceleration (CoreML on Apple Silicon) — ✅ Done (Milestone B)
 - **Problem:** The project advertises “for Apple Silicon” but defaults to
   `["CPUExecutionProvider"]`, leaving the Neural Engine/GPU unused.
 - **Evidence:** `detector.py:19-20`; `pyproject.toml` description.
@@ -81,7 +81,7 @@ reliability, **P2** = usability/API polish, **P3** = engineering hygiene and doc
 - **Acceptance:** On an M-series Mac, detection runs with CoreML EP and reports materially
   lower latency than CPU; CPU fallback still works.
 
-### P1.2 Correct `ctx_id` semantics and model selection
+### P1.2 Correct `ctx_id` semantics and model selection — ✅ Done (Milestone B)
 - **Problem:** `ctx_id=0` means GPU device 0 in InsightFace; for CPU-only it should be `-1`.
   Model name `buffalo_l` and `det_size=(640, 640)` are hard-coded, so users cannot trade
   accuracy for speed (`buffalo_s/m/l`) or tune detector input size / `det_thresh`.
@@ -90,7 +90,7 @@ reliability, **P2** = usability/API polish, **P3** = engineering hygiene and doc
   and pass `allowed_modules` to skip unused models.
 - **Acceptance:** CLI accepts model/size options; CPU path uses `ctx_id=-1` without warnings.
 
-### P1.3 Skip unneeded models (`allowed_modules`)
+### P1.3 Skip unneeded models (`allowed_modules`) — ✅ Done (Milestone B)
 - **Problem:** `app.get()` runs every buffalo_l sub-model (detection, recognition,
   gender/age, landmarks). Age/gender are frequently unused but still cost compute, and the
   stored `self.rec_model` is never actually used.
@@ -107,7 +107,7 @@ reliability, **P2** = usability/API polish, **P3** = engineering hygiene and doc
   explicitly requested); optionally round or `--compact` output.
 - **Acceptance:** Default JSON omits embeddings; opting in restores them; size drops accordingly.
 
-### P1.5 Choose the reference face deterministically
+### P1.5 Choose the reference face deterministically — ✅ Done (Milestone B)
 - **Problem:** `get_embedding` uses `faces[0]`, i.e. arbitrary detection order, which can
   pick the wrong face from a multi-face reference image.
 - **Evidence:** `detector.py:61-71`.

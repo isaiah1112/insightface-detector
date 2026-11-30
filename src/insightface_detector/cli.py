@@ -5,7 +5,7 @@ import os
 
 import click
 
-from .detector import InsightFaceDetector
+from .detector import DEFAULT_MODEL, InsightFaceDetector
 from .io import IMAGE_EXTENSIONS, load_image
 from .visualize import save_face_images
 
@@ -121,10 +121,58 @@ def _process_image(detector, image, *, target_embedding, min_score, match_thresh
     help="Minimum detection confidence score (0.0-1.0).",
 )
 @click.option(
+    "--model-name",
+    default=DEFAULT_MODEL,
+    show_default=True,
+    help="InsightFace model pack (for example buffalo_s, buffalo_m, buffalo_l).",
+)
+@click.option(
+    "--det-size",
+    nargs=2,
+    type=click.IntRange(min=16),
+    default=(640, 640),
+    show_default=True,
+    help="Detector input size as WIDTH HEIGHT.",
+)
+@click.option(
+    "--det-thresh",
+    type=click.FloatRange(0.0, 1.0),
+    default=0.5,
+    show_default=True,
+    help="Detector confidence threshold.",
+)
+@click.option(
+    "--providers",
+    default=None,
+    help=(
+        "Comma-separated ONNX Runtime providers, for example "
+        "CoreMLExecutionProvider,CPUExecutionProvider. Defaults to CoreML with "
+        "CPU fallback when available."
+    ),
+)
+@click.option(
+    "--ctx-id",
+    type=int,
+    default=None,
+    help="ONNX Runtime device id; -1 forces CPU. Defaults to auto based on providers.",
+)
+@click.option(
+    "--age-gender/--no-age-gender",
+    default=False,
+    show_default=True,
+    help="Also run the age/gender model.",
+)
+@click.option(
     "--target-face",
     type=click.Path(exists=True, readable=True, path_type=str),
     default=None,
     help="Path to a reference face image to match.",
+)
+@click.option(
+    "--target-face-index",
+    type=click.IntRange(min=0),
+    default=None,
+    help="Index of the face to use in the target image (default: largest face).",
 )
 @click.option(
     "--match-threshold",
@@ -165,7 +213,14 @@ def main(
     image_format,
     padding,
     min_score,
+    model_name,
+    det_size,
+    det_thresh,
+    providers,
+    ctx_id,
+    age_gender,
     target_face,
+    target_face_index,
     match_threshold,
     output_json,
     sort_by,
@@ -177,8 +232,23 @@ def main(
     if not input_images:
         raise click.ClickException("No images found in input path.")
 
-    detector = InsightFaceDetector()
-    target_embedding = detector.get_embedding(target_face) if target_face else None
+    provider_list = None
+    if providers:
+        provider_list = [item.strip() for item in providers.split(",") if item.strip()]
+        if not provider_list:
+            raise click.ClickException("No valid ONNX Runtime providers were given.")
+
+    detector = InsightFaceDetector(
+        model_name=model_name,
+        det_size=tuple(det_size),
+        det_thresh=det_thresh,
+        providers=provider_list,
+        ctx_id=ctx_id,
+        include_genderage=age_gender,
+    )
+    target_embedding = (
+        detector.get_embedding(target_face, face_index=target_face_index) if target_face else None
+    )
     all_results = {}
     base_names = _unique_base_names(input_images)
 

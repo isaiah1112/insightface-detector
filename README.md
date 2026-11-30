@@ -6,7 +6,8 @@ This project detects faces in one image or a directory of images, optionally fil
 
 ## Features
 
-- Detect faces with InsightFace's `buffalo_l` model
+- Detect faces with InsightFace's `buffalo_l` model (configurable via `--model-name`)
+- Use CoreML on Apple Silicon automatically, with CPU fallback
 - Extract face landmarks and embeddings
 - Filter detections by minimum confidence score
 - Match detections to a reference face using cosine similarity
@@ -49,13 +50,33 @@ insightface-detect IMAGE [OPTIONS]
 - `-f, --image-format [jpg|png|bmp|tiff]` — output format for saved face crops
 - `-p, --padding INTEGER` — padding around each detected crop, in pixels
 - `--min-score FLOAT` — minimum detection confidence in the range `0.0` to `1.0`
+- `--model-name TEXT` — InsightFace model pack (`buffalo_s`, `buffalo_m`, or `buffalo_l`)
+- `--det-size WIDTH HEIGHT` — detector input size (default `640 640`)
+- `--det-thresh FLOAT` — detector confidence threshold (default `0.5`)
+- `--providers TEXT` — comma-separated ONNX Runtime providers (defaults to CoreML with CPU fallback)
+- `--ctx-id INTEGER` — ONNX Runtime device id; `-1` forces CPU
+- `--age-gender / --no-age-gender` — also run the age/gender model
 - `--target-face PATH` — path to a reference face image to match against detections
+- `--target-face-index INTEGER` — which face to use in the target image (default: largest)
 - `--match-threshold FLOAT` — cosine similarity threshold for target matching
 - `-j, --output-json FILE` — write JSON results to a file
 - `--sort-by [score|similarity]` — sort results by detection score or similarity
 - `--max-faces INTEGER` — keep only the top N faces after sorting
 - `--overwrite / --no-overwrite` — overwrite existing crop files (default: overwrite)
 - `-h, --help` — show help text
+
+## Performance and hardware acceleration
+
+On Apple Silicon the CLI prefers `CoreMLExecutionProvider` and falls back to the
+CPU automatically. Use a smaller model (`buffalo_s`) and/or a smaller
+`--det-size` for faster throughput at lower accuracy. Age/gender inference is
+skipped unless `--age-gender` is passed.
+
+Override acceleration explicitly with `--providers`, for example:
+
+```bash
+insightface-detect images/sample.jpg --providers CPUExecutionProvider --ctx-id -1
+```
 
 ## Examples
 
@@ -126,7 +147,7 @@ The JSON output contains one entry per input image. Each detected face includes:
 Notes:
 
 - `bbox` is the detected face bounding box.
-- `landmarks` is a 2D landmark list when available.
+- `landmarks` is the detector's 5-point landmark list when available.
 - `score` is the InsightFace detection confidence.
 - `similarity` appears only when `--target-face` is used and the face matches the comparison threshold.
 - `embedding` is the face embedding vector used for similarity comparisons.
